@@ -2,7 +2,7 @@
   description = "All Python versions packages in Nix.";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
     flake-compat.url = "github:edolstra/flake-compat";
     flake-compat.flake = false;
   };
@@ -295,17 +295,33 @@
               override = filterOutPatch "f4b31edf2d9d72878dab1f66a36913b5bcc848ec.patch";
             }
             {
+              # Older releases define knownfiles at module level. Nixpkgs' current
+              # mimetypes.patch targets the non-Windows branch, which only exists
+              # in these maintenance releases and newer.
+              condition =
+                version:
+                versionInBetween version "3.11.18" "3.0"
+                || versionInBetween version "3.12.16" "3.12"
+                || versionInBetween version "3.13.18" "3.13"
+                || versionInBetween version "3.14.9" "3.14"
+                || versionInBetween version "3.15.1" "3.15";
+              override = replacePatch "mimetypes.patch" ./patches/3.11.17-mimetypes.patch;
+            }
+            {
+              # CPython moved knownfiles into a non-Windows branch in these maintenance releases.
+              condition =
+                version:
+                versionInBetween version "3.12" "3.11.18"
+                || versionInBetween version "3.13" "3.12.16"
+                || versionInBetween version "3.14" "3.13.18"
+                || versionInBetween version "3.15" "3.14.9"
+                || versionInBetween version "3.16" "3.15.1";
+              override = replacePatch "mimetypes.patch" ./patches/3.14.9-mimetypes.patch;
+            }
+            {
               # Merged upstream in CPython 3.14.5: https://github.com/python/cpython/pull/146265
               condition = version: versionInBetween version "3.15" "3.14.5";
               override = filterOutPatch "hacl-static-ldeps-for-static-modules.patch";
-            }
-            {
-              # CPython 3.11.18+/3.12.16+/3.13.18+/3.14.9+/3.15.x wrap the
-              # `knownfiles` list in an `if sys.platform == "win32"` branch, so
-              # nixpkgs' mimetypes.patch (flat-list layout) fails to apply.
-              # Use a replacement patch matching the wrapped layout.
-              condition = version: versionInBetween version "3.16" "3.11.18";
-              override = replacePatch "mimetypes.patch" ./patches/mimetypes-wrapped.patch;
             }
           ];
           callPackage = pkgs.newScope {
